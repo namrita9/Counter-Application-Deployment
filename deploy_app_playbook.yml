@@ -1,0 +1,82 @@
+- name: Deploy CounterApp with Database Configuration
+  hosts: all
+  become: true
+  vars:
+    db_name: "visits_db"
+    db_user: "root"
+    db_password: "example"
+    
+  tasks:
+    - name: Create base directory for CounterApp
+      file:
+        path: "/home/{{ ansible_user }}/CounterApp"
+        state: directory
+        mode: '0755'
+
+    - name: Create app directory
+      file:
+        path: "/home/{{ ansible_user }}/CounterApp/app"
+        state: directory
+        mode: '0755'
+
+    - name: Create static directory inside app
+      file:
+        path: "/home/{{ ansible_user }}/CounterApp/app/static"
+        state: directory
+        mode: '0755'
+
+    - name: Deploy counter.py into app directory
+      template:
+        src: "templates/counter.py.j2"
+        dest: "/home/{{ ansible_user }}/CounterApp/app/counter.py"
+        mode: '0755'
+
+    - name: Create favicon.ico in static directory
+      copy:
+        content: |
+          # Binary data for favicon.ico can be added here, or base64-encoded.
+          This is a placeholder for favicon.ico
+        dest: "/home/{{ ansible_user }}/CounterApp/app/static/favicon.ico"
+        mode: '0755'
+
+    - name: Render and copy docker-compose.yaml
+      template:
+        src: "templates/docker-compose.yaml.j2"
+        dest: "/home/{{ ansible_user }}/CounterApp/docker-compose.yaml"
+        mode: '0755'
+
+    - name: Render and copy Dockerfile
+      template:
+        src: "templates/Dockerfile.j2"
+        dest: "/home/{{ ansible_user }}/CounterApp/Dockerfile"
+        mode: '0755'
+
+    - name: Render and copy requirements.txt
+      template:
+        src: "templates/requirements.txt.j2"
+        dest: "/home/{{ ansible_user }}/CounterApp/app/requirements.txt"
+        mode: '0755'
+
+    - name: Copy start_containers.sh
+      copy:
+        src: "templates/start_containers.sh"
+        dest: "/home/{{ ansible_user }}/CounterApp/start_containers.sh"
+        mode: '0755'
+
+    - name: Copy stop_containers.sh 
+      copy:
+        src: "templates/stop_containers.sh"
+        dest: "/home/{{ ansible_user }}/CounterApp/stop_containers.sh"
+        mode: '0755'
+
+    - name: Copy restart_containers.sh
+      copy:
+        src: "templates/restart_containers.sh"
+        dest: "/home/{{ ansible_user }}/CounterApp/restart_containers.sh"
+        mode: '0755'
+
+    - name: Build and start Docker Compose
+      command:
+        cmd: sudo docker-compose build
+        chdir: "/home/{{ ansible_user }}/CounterApp"
+

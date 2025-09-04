@@ -1,0 +1,99 @@
+from fastapi import FastAPI
+import mysql.connector
+from mysql.connector import Error
+
+app = FastAPI()
+# Local counter for visits
+local_visits = 0
+
+# Function to ensure the database and table exist
+def setup_database():
+    connection = None  # Ensure the variable is initialized
+    try:
+        connection = mysql.connector.connect(
+            host="db",
+            user="{{ db_user }}",
+            password="{{ db_password }}",
+        )
+        if connection.is_connected():
+            cursor = connection.cursor()
+            cursor.execute("CREATE DATABASE IF NOT EXISTS visits_db;")
+            cursor.execute("USE visits_db;")
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS visit_count (
+                    id INT PRIMARY KEY,
+                    counter INT NOT NULL
+                );
+            """)
+            cursor.execute("SELECT COUNT(*) FROM visit_count;")
+            if cursor.fetchone()[0] == 0:
+                cursor.execute("INSERT INTO visit_count (id, counter) VALUES (1, 0);")
+                connection.commit()
+    except Error as e:
+        return "db is not available or disconnected"
+    finally:
+        if connection and connection.is_connected():
+            connection.close()
+
+# Ensure database and table setup on app start
+setup_database()
+
+def get_global_visits():
+    connection = None
+    try:
+        connection = mysql.connector.connect(
+            host="db",
+            user="{{ db_user }}",
+            password="{{ db_password }}",
+            database="{{ db_name }}"
+        )
+        if connection.is_connected():
+            cursor = connection.cursor()
+            cursor.execute("SELECT counter FROM visit_count WHERE id = 1;")
+            result = cursor.fetchone()
+            if result:
+                return result[0]
+            else:
+                cursor.execute("INSERT INTO visit_count (id, counter) VALUES (1, 0);")
+                connection.commit()
+                return 0
+    except Error as e:
+        # To return the error if DB is not available
+        return "Database not available. Error: " + str(e)
+    finally:
+        #Closing opened connections
+        if connection and connection.is_connected():
+            connection.close()
+
+def increment_global_visits():
+    connection = None
+    try:
+        connection = mysql.connector.connect(
+            host="db",
+            user="{{ db_user }}",
+            password="{{ db_password }}",
+            database="{{ db_name }}"
+        )
+        if connection.is_connected():
+            cursor = connection.cursor()
+            cursor.execute("UPDATE visit_count SET counter = counter + 1 WHERE id = 1;")
+            connection.commit()
+    except Error as e:
+        print(f"Database error: {e}")
+    finally:
+        #Closing connection
+        if connection and connection.is_connected():
+            connection.close()
+
+@app.get("/")
+def read_root():
+    global local_visits
+    local_visits += 1
+
+    global_visits = get_global_visits()
+    if isinstance(global_visits, str):
+        return {"local_visits": local_visits, "global_visits": global_visits}
+
+    increment_global_visits()
+    return {"local_visits": local_visits, "global_visits": global_visits + 1}
+
